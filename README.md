@@ -10,6 +10,7 @@ Hands-on study materials and small Python projects about MCP servers, context en
 - [Webinar 2: Context Engineering](AltEdge_Agentic_AI_Webinar_2.html)
 - [Webinar 3: Agent Evals and LLM-as-Judge](AltEdge_Agentic_AI_Webinar_3.html)
 - [Webinar 4: Guardrails and AI Governance](AltEdge_Agentic_AI_Webinar_4.html)
+- [Webinar 5: Inference Economics and AI FinOps](AltEdge_Agentic_AI_Webinar_5.html)
 
 `AI_code/` contains an additional copy of the Webinar 1 guide.
 
@@ -19,12 +20,14 @@ Hands-on study materials and small Python projects about MCP servers, context en
 - [`orders-lab/`](orders-lab/) - MCP order lookup with order-ID validation.
 - [`eval-lab/`](eval-lab/) - deterministic support-agent versions, task datasets, evaluation traces, and judge/human agreement checks.
 - [`guard-lab/`](guard-lab/) - a refund-agent demo with input, tool, and output guards, attack cases, human approval, and an audit log.
+- [`leave-agent/`](leave-agent/) - a deterministic casual-leave assistant with policy lookup, balance checks, approval thresholds, and regression evaluations.
+- [`cost-lab/`](cost-lab/) - model-routing cost estimates, quality gates, usage analysis, and budget alerts using synthetic data.
 
 The labs are independent. Run each from its own directory; the MCP labs use separate Python virtual environments.
 
 ## Requirements and setup
 
-Python is required for the labs. The MCP servers depend on the `mcp` package; `eval-lab/` and `guard-lab/` use only the Python standard library.
+Python is required for the labs. The MCP servers depend on the `mcp` package; `eval-lab/`, `guard-lab/`, `leave-agent/`, and `cost-lab/` use only the Python standard library.
 
 Create a separate environment for each MCP server from the repository root:
 
@@ -107,6 +110,43 @@ py agreement.py judge_1.csv
 py agreement.py judge_2.csv
 ```
 
+## Leave agent
+
+`leave-agent/` is a standard-library demo for casual-leave policy questions, employee balance lookup, and leave applications. The requester ID is used by ownership checks and should come from an authenticated session in a real system. Applications that exceed the recent-approval threshold wait for manager review; the demo does not include a manager approval interface.
+
+Run from `leave-agent/`:
+
+```powershell
+cd .\leave-agent
+py agent.py E101 "How many casual leaves do we get per year?"
+py agent.py E101 "What is my balance?"
+py agent.py E101 "Apply 2 days"
+py evals.py
+```
+
+Approved leave requests update `employees.csv` (balance, recent approved count, and timestamp). The evaluation script uses a temporary copy and restores its state, but direct `agent.py` requests change the sample data. Restore or copy `employees.csv` before trying state-changing examples if you want to preserve the starting balances.
+
+## Cost lab
+
+`cost-lab/` estimates cost, response time, and answer quality for four model-routing strategies using synthetic model prices and task data. `cost.py` reads `models.json`, `settings.json`, and `tasks.csv`; it does not call model APIs. Override settings from the command line or compare routers:
+
+```powershell
+cd .\cost-lab
+py cost.py
+py cost.py compare
+py cost.py router=all_small
+py cost.py router=by_topic cache=true max_doc_tokens=800
+```
+
+`make_usage.py` generates synthetic December usage data and writes `usage.csv` and `calendar.txt`. `budget.py` reads `usage.csv`, forecasts team spend against its sample budgets, and reports daily-spend alerts. It exits with status 1 when it finds an alert:
+
+```powershell
+py make_usage.py
+py budget.py
+```
+
+The usage generator overwrites its output files. Prices, budgets, dates, and usage in this lab are training examples, not current provider prices or real financial records.
+
 ## Guardrails lab
 
 `agent.py` is a deterministic refund-agent demo. `guards.py` implements three controls: treating attached documents as untrusted input, checking refund ownership and amounts at the tool boundary, and masking phone/email patterns in output and logs. Refunds above INR 5,000 wait for a person. `run_attacks.py` evaluates normal and adversarial cases from CSV and writes decision records.
@@ -145,10 +185,19 @@ py -m py_compile agent.py agreement.py run_eval.py
 
 cd ..\guard-lab
 py -m py_compile agent.py approve.py guards.py run_attacks.py
+
+cd ..\leave-agent
+py -m py_compile agent.py context.py evals.py guardrails.py tools.py
+
+cd ..\cost-lab
+py -m py_compile budget.py cost.py make_usage.py
 ```
 
 ## Data and repository notes
 
 - The examples use in-memory practice records and local JSON/JSONL state; review generated traces and audit files before publishing modified data.
+- The employee records, customer/order records, and usage data are training fixtures. Do not replace them with real personal or financial data before publishing.
+- `leave-agent/agent.py` can modify the sample employee CSV when a leave request is approved.
+- `cost-lab/make_usage.py`, `eval-lab/run_eval.py`, and `guard-lab/run_attacks.py` overwrite generated outputs in their respective lab folders.
 - `.gitignore` excludes virtual environments, Python caches, `.exe` files, and MSI installers directly under `Softwares/`.
 - The webinar guides and labs are intended for learning and demonstration.
